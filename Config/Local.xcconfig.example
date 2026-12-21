@@ -1,0 +1,4 @@
+DEVELOPMENT_TEAM = YOUR_TEAM_ID
+CODE_SIGN_STYLE = Automatic
+DEGREE_CLOUD_CONTAINER = iCloud.com.tobyjow.app.sentenceisle
+CODE_SIGN_ENTITLEMENTS = Config/CloudKit.entitlements

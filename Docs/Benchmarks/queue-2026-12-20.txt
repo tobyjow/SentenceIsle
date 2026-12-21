@@ -1,0 +1,105 @@
+run 1 before
+0 all: 232.675 µs p50; 306.289 µs p95
+0 filtered: 231.178 µs p50; 233.371 µs p95
+0 missing: 227.810 µs p50; 231.461 µs p95
+20 all: 495.957 µs p50; 542.535 µs p95
+20 filtered: 482.557 µs p50; 507.915 µs p95
+20 missing: 473.406 µs p50; 479.128 µs p95
+100 all: 473.376 µs p50; 485.024 µs p95
+100 filtered: 478.924 µs p50; 562.490 µs p95
+100 missing: 534.143 µs p50; 570.153 µs p95
+1000 all: 1306.322 µs p50; 1447.714 µs p95
+1000 filtered: 1490.882 µs p50; 1626.344 µs p95
+1000 missing: 1421.253 µs p50; 1543.747 µs p95
+7000 all: 8012.757 µs p50; 8558.393 µs p95
+7000 filtered: 7473.044 µs p50; 8447.549 µs p95
+7000 missing: 7223.207 µs p50; 8413.301 µs p95
+checksum 13808773388800
+run 1 after
+index setup: 0.002121666 seconds
+0 all: 1.335 µs p50; 1.344 µs p95
+0 filtered: 2.051 µs p50; 2.079 µs p95
+0 missing: 0.965 µs p50; 0.997 µs p95
+20 all: 7.172 µs p50; 7.217 µs p95
+20 filtered: 7.213 µs p50; 7.244 µs p95
+20 missing: 6.775 µs p50; 7.154 µs p95
+100 all: 61.210 µs p50; 67.294 µs p95
+100 filtered: 53.047 µs p50; 56.747 µs p95
+100 missing: 50.803 µs p50; 52.717 µs p95
+1000 all: 812.951 µs p50; 912.806 µs p95
+1000 filtered: 823.158 µs p50; 857.417 µs p95
+1000 missing: 817.492 µs p50; 862.110 µs p95
+7000 all: 7453.636 µs p50; 8476.943 µs p95
+7000 filtered: 6896.914 µs p50; 8013.476 µs p95
+7000 missing: 6938.711 µs p50; 8175.778 µs p95
+checksum 13808773388800
+run 2 after
+index setup: 0.001463084 seconds
+0 all: 0.872 µs p50; 1.021 µs p95
+0 filtered: 1.354 µs p50; 1.371 µs p95
+0 missing: 0.647 µs p50; 0.654 µs p95
+20 all: 5.199 µs p50; 5.376 µs p95
+20 filtered: 5.210 µs p50; 5.236 µs p95
+20 missing: 5.374 µs p50; 6.010 µs p95
+100 all: 53.983 µs p50; 60.132 µs p95
+100 filtered: 52.985 µs p50; 60.167 µs p95
+100 missing: 55.842 µs p50; 62.774 µs p95
+1000 all: 905.940 µs p50; 992.350 µs p95
+1000 filtered: 850.990 µs p50; 907.965 µs p95
+1000 missing: 851.915 µs p50; 956.790 µs p95
+7000 all: 6973.863 µs p50; 7879.879 µs p95
+7000 filtered: 6997.110 µs p50; 8016.647 µs p95
+7000 missing: 7350.890 µs p50; 8214.054 µs p95
+checksum 13808773388800
+run 2 before
+0 all: 237.828 µs p50; 246.724 µs p95
+0 filtered: 234.718 µs p50; 239.164 µs p95
+0 missing: 232.590 µs p50; 235.904 µs p95
+20 all: 482.192 µs p50; 490.568 µs p95
+20 filtered: 480.353 µs p50; 540.339 µs p95
+20 missing: 490.154 µs p50; 544.401 µs p95
+100 all: 475.633 µs p50; 486.257 µs p95
+100 filtered: 493.592 µs p50; 548.483 µs p95
+100 missing: 486.850 µs p50; 523.792 µs p95
+1000 all: 1326.254 µs p50; 1493.583 µs p95
+1000 filtered: 1324.319 µs p50; 1341.554 µs p95
+1000 missing: 1333.542 µs p50; 1441.050 µs p95
+7000 all: 7436.568 µs p50; 7995.007 µs p95
+7000 filtered: 7485.504 µs p50; 8376.096 µs p95
+7000 missing: 7508.239 µs p50; 8157.032 µs p95
+checksum 13808773388800
+run 3 before
+0 all: 232.542 µs p50; 237.753 µs p95
+0 filtered: 241.175 µs p50; 245.036 µs p95
+0 missing: 241.204 µs p50; 245.201 µs p95
+20 all: 481.837 µs p50; 576.040 µs p95
+20 filtered: 513.939 µs p50; 542.011 µs p95
+20 missing: 494.424 µs p50; 502.825 µs p95
+100 all: 486.864 µs p50; 495.418 µs p95
+100 filtered: 498.754 µs p50; 548.915 µs p95
+100 missing: 491.118 µs p50; 603.722 µs p95
+1000 all: 1328.210 µs p50; 1364.936 µs p95
+1000 filtered: 1376.003 µs p50; 1505.006 µs p95
+1000 missing: 1362.249 µs p50; 1468.435 µs p95
+7000 all: 7372.847 µs p50; 7852.361 µs p95
+7000 filtered: 7435.442 µs p50; 8371.314 µs p95
+7000 missing: 7374.285 µs p50; 7942.579 µs p95
+checksum 13808773388800
+run 3 after
+index setup: 0.001686042 seconds
+0 all: 1.147 µs p50; 1.226 µs p95
+0 filtered: 1.849 µs p50; 2.236 µs p95
+0 missing: 0.876 µs p50; 0.944 µs p95
+20 all: 6.381 µs p50; 7.515 µs p95
+20 filtered: 5.564 µs p50; 7.475 µs p95
+20 missing: 5.564 µs p50; 6.811 µs p95
+100 all: 53.756 µs p50; 60.736 µs p95
+100 filtered: 52.987 µs p50; 59.344 µs p95
+100 missing: 54.126 µs p50; 58.758 µs p95
+1000 all: 841.793 µs p50; 860.831 µs p95
+1000 filtered: 842.704 µs p50; 850.451 µs p95
+1000 missing: 842.800 µs p50; 900.439 µs p95
+7000 all: 7420.494 µs p50; 7781.733 µs p95
+7000 filtered: 7949.526 µs p50; 8294.361 µs p95
+7000 missing: 7398.121 µs p50; 7812.139 µs p95
+checksum 13808773388800

@@ -1,0 +1,10 @@
+DerivedData/
+xcuserdata/
+*.xcuserstate
+.DS_Store
+Config/Local.xcconfig
+
+Release/*.xcarchive/
+Release/LocalExport/
+Release/Legacy/
+__pycache__/

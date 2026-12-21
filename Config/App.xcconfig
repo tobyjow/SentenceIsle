@@ -1,0 +1,2 @@
+// Add a local signing configuration only when testing an actual iCloud account.
+#include? "Local.xcconfig"

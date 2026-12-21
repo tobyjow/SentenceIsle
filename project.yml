@@ -1,0 +1,67 @@
+name: SentenceIsle
+options:
+  deploymentTarget:
+    iOS: "17.0"
+packages:
+  FSRS:
+    url: https://github.com/open-spaced-repetition/swift-fsrs.git
+    exactVersion: 6.0.0
+settings:
+  base:
+    SWIFT_VERSION: 5.0
+    CURRENT_PROJECT_VERSION: 10
+    MARKETING_VERSION: 1.0.0
+targets:
+  SentenceIsle:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+        excludes: [PrivacyInfo.xcprivacy]
+      - path: App/PrivacyInfo.xcprivacy
+        buildPhase: resources
+      - path: Content
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - package: FSRS
+      - sdk: libsqlite3.tbd
+    configFiles:
+      Debug: Config/App.xcconfig
+      Release: Config/App.xcconfig
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.tobyjow.app.sentenceisle
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: Config/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_KEY_CFBundleDisplayName: 句屿
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        TARGETED_DEVICE_FAMILY: "1,2"
+  SentenceIsleTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies:
+      - target: SentenceIsle
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.tobyjow.app.sentenceisle.tests
+  SentenceIsleUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: SentenceIsle
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.tobyjow.app.sentenceisle.uitests
+schemes:
+  SentenceIsle:
+    build:
+      targets:
+        SentenceIsle: all
+    test:
+      targets: [SentenceIsleTests, SentenceIsleUITests]
