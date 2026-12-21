@@ -35,8 +35,6 @@ enum ReviewCue: Equatable {
     func prompt(for card: Sentence) -> String? {
         self == .audio ? nil : card.zh
     }
-
-    func answer(for card: Sentence) -> String { card.en }
 }
 
 struct StudySelection: Hashable {

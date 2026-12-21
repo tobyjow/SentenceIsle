@@ -26,6 +26,42 @@ final class StudyTests: XCTestCase {
         }
     }
 
+    @MainActor
+    func testIllustrationCacheReusesImagesAndDoesNotCacheMissingFiles() throws {
+        let card = try XCTUnwrap(try Deck.bundled().cards.first)
+        let cache = IllustrationCache()
+        let source = card.media("webp")
+        let first = try XCTUnwrap(cache.image(at: source))
+        XCTAssertTrue(first === cache.image(at: source))
+
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let new = directory.appendingPathComponent("same-name.webp")
+        XCTAssertNil(cache.image(at: new))
+        try FileManager.default.copyItem(at: source, to: new)
+        let second = try XCTUnwrap(cache.image(at: new))
+        XCTAssertFalse(first === second)
+        XCTAssertTrue(second === cache.image(at: new))
+        XCTAssertEqual(first.size, second.size)
+    }
+
+    func testNavigationKeysDependOnRunIdentityAcrossCardCountsAndModes() throws {
+        let cards = try Deck.bundled().cards
+        for count in [0, 1, 5, 100, cards.count] {
+            for review in [false, true] {
+                for listen in [false, true] {
+                    let run = SessionRun(cards: Array(cards.prefix(count)), isReview: review, listenFirst: listen)
+                    let other = SessionRun(cards: run.cards, isReview: review, listenFirst: listen)
+                    let copy = run
+                    XCTAssertEqual(run, copy)
+                    XCTAssertNotEqual(run, other)
+                    XCTAssertEqual(Set([run, copy, other]).count, 2)
+                }
+            }
+        }
+    }
+
     func testReadingPageSelectionAcrossEverySmallCatalogueTransition() {
         func orders(_ items: [String]) -> [[String]] {
             [[]] + items.flatMap { first in
@@ -80,7 +116,6 @@ final class StudyTests: XCTestCase {
         XCTAssertEqual(Set(deck.cards.map(\.level)), Set(StudySelection.levels))
         let card = try XCTUnwrap(deck.cards.first)
         XCTAssertNil(ReviewCue.audio.prompt(for: card))
-        XCTAssertEqual(ReviewCue.audio.answer(for: card), card.en)
         XCTAssertEqual(ReviewCue.chinese.prompt(for: card), card.zh)
     }
 

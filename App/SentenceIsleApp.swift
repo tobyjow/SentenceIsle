@@ -216,11 +216,15 @@ final class StudyModel: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
 }
 
-private struct SessionRun: Identifiable, Hashable {
+struct SessionRun: Identifiable, Hashable {
     let id = UUID()
     let cards: [Sentence]
     let isReview: Bool
-    var listenFirst = false
+    let listenFirst: Bool
+
+    // The navigation destination is the run, not its potentially large card payload.
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.id == rhs.id }
+    func hash(into hasher: inout Hasher) { hasher.combine(id) }
 }
 
 private enum IsleColor {
@@ -458,14 +462,10 @@ private struct TodayView: View {
             ReadingHeading(text: note.isReview ? "再想想这句怎么说。" : note.card.en, isPrompt: note.isReview)
                 .accessibilityIdentifier(isCurrent ? "current-note-copy" : "note-copy-\(note.id)")
             if !note.isReview {
-                audioButton(note, isCurrent: isCurrent)
+                SentenceAudioButton(model: model, card: note.card, usesInk: true)
+                    .accessibilityIdentifier(isCurrent ? "play-home-sentence" : "note-play-\(note.id)")
             }
         }
-    }
-
-    private func audioButton(_ note: Note, isCurrent: Bool) -> some View {
-        SentenceAudioButton(model: model, card: note.card, usesInk: true)
-            .accessibilityIdentifier(isCurrent ? "play-home-sentence" : "note-play-\(note.id)")
     }
 
     private func openButton(_ note: Note) -> some View {
@@ -538,10 +538,7 @@ private struct TodayView: View {
                 Text("每天可学 1–20 句。调整只影响新句，不改变已有进度或到期复习。")
             }
         }
-        .scrollContentBackground(.hidden)
-        .background(IsleColor.canvas.ignoresSafeArea())
-        .navigationTitle("学习记录")
-        .navigationBarTitleDisplayMode(.inline)
+        .readingSettingsPage("学习记录")
     }
 
     private var scopeSettings: some View {
@@ -568,10 +565,7 @@ private struct TodayView: View {
                 Text("仅筛选新句。切换主题或难度不会重置每日配额，也不会隐藏到期复习。")
             }
         }
-        .scrollContentBackground(.hidden)
-        .background(IsleColor.canvas.ignoresSafeArea())
-        .navigationTitle("新句范围")
-        .navigationBarTitleDisplayMode(.inline)
+        .readingSettingsPage("新句范围")
     }
 
     private var settings: some View {
@@ -683,10 +677,16 @@ private struct TodayView: View {
                 Text("你可自行将进度备份导出到「文件」，或从备份合并。可通过系统设置删除应用及本机数据；删除应用不会自动删除系统备份或已同步的 iCloud 记录。")
             }
         }
-        .scrollContentBackground(.hidden)
-        .background(IsleColor.canvas.ignoresSafeArea())
-        .navigationTitle("隐私政策")
-        .navigationBarTitleDisplayMode(.inline)
+        .readingSettingsPage("隐私政策")
+    }
+}
+
+private extension View {
+    func readingSettingsPage(_ title: String) -> some View {
+        scrollContentBackground(.hidden)
+            .background(IsleColor.canvas.ignoresSafeArea())
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -810,12 +810,32 @@ private struct ReadingHeading: View {
     }
 }
 
+@MainActor
+final class IllustrationCache {
+    static let shared = IllustrationCache()
+    private let images = NSCache<NSURL, UIImage>()
+
+    init() {
+        images.countLimit = 12
+        images.totalCostLimit = 12 * 1_024 * 1_024
+    }
+
+    func image(at url: URL) -> UIImage? {
+        let key = url as NSURL
+        if let image = images.object(forKey: key) { return image }
+        guard let image = UIImage(contentsOfFile: url.path) else { return nil }
+        let cost = image.cgImage.map { $0.bytesPerRow * $0.height } ?? 1_048_576
+        images.setObject(image, forKey: key, cost: cost)
+        return image
+    }
+}
+
 private struct ReadingIllustration: View {
     let card: Sentence
 
     var body: some View {
         GeometryReader { proxy in
-            if let image = UIImage(contentsOfFile: card.media("webp").path) {
+            if let image = IllustrationCache.shared.image(at: card.media("webp")) {
                 Image(uiImage: image).resizable().scaledToFill()
                     .frame(width: proxy.size.width, height: proxy.size.height,
                            alignment: card.key == "thursday" ? .bottom : .center)
@@ -914,7 +934,7 @@ private struct StudyScreen: View {
             Text(card.topicLabel ?? "随手一句")
                 .font(.footnote.weight(.semibold)).foregroundStyle(IsleColor.muted)
             if !run.isReview || revealed {
-                ReadingHeading(text: cue.answer(for: card))
+                ReadingHeading(text: card.en)
                     .accessibilityIdentifier("study-answer")
                 if showingTranslation {
                     Text(card.zh)
