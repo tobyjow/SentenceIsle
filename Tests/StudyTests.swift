@@ -49,10 +49,10 @@ final class StudyTests: XCTestCase {
     func testNavigationKeysDependOnRunIdentityAcrossCardCountsAndModes() throws {
         let cards = try Deck.bundled().cards
         for count in [0, 1, 5, 100, cards.count] {
-            for review in [false, true] {
+            for mode in SessionMode.allCases {
                 for listen in [false, true] {
-                    let run = SessionRun(cards: Array(cards.prefix(count)), isReview: review, listenFirst: listen)
-                    let other = SessionRun(cards: run.cards, isReview: review, listenFirst: listen)
+                    let run = SessionRun(cards: Array(cards.prefix(count)), mode: mode, listenFirst: listen)
+                    let other = SessionRun(cards: run.cards, mode: mode, listenFirst: listen)
                     let copy = run
                     XCTAssertEqual(run, copy)
                     XCTAssertNotEqual(run, other)
@@ -499,8 +499,17 @@ private extension StudySchedule {
             guard let date = dueDates[card.id], date <= now else { return nil }
             return (card, date)
         }.sorted { $0.1 == $1.1 ? $0.0.id < $1.0.id : $0.1 < $1.1 }
-        return (Array(candidates.prefix(remaining)), due.map(\.0), learned, first.count, candidates.count,
-                dueDates.values.filter { $0 > now }.min())
+        let byCard = Dictionary(grouping: history, by: \.sentenceID)
+        let todayReviewed = cards.compactMap { card -> (Sentence, Int64)? in
+            guard let firstToday = byCard[card.id]?
+                .sorted(by: ReviewEvent.precedes)
+                .first(where: { calendar.isDate($0.date, inSameDayAs: now) }) else { return nil }
+            return (card, firstToday.timestamp)
+        }.sorted { $0.1 == $1.1 ? $0.0.id < $1.0.id : $0.1 < $1.1 }
+        return StudyQueues(new: Array(candidates.prefix(remaining)), due: due.map(\.0),
+                           todayReviewed: todayReviewed.map(\.0), learnedToday: learned,
+                           totalLearned: first.count, eligibleNew: candidates.count,
+                           nextDue: dueDates.values.filter { $0 > now }.min())
     }
 }
 
@@ -637,9 +646,66 @@ extension StudyTests {
         }
     }
 
+    func testTodayReviewedOrdersChronologicallyRespectsLocalDayAndExcludesRetired() throws {
+        let cards = Array(try Deck.bundled().cards.prefix(6))
+        let catalogue = StudyCatalogue(cards)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
+        let interval = try XCTUnwrap(calendar.dateInterval(of: .day, for: day))
+        let tied = [cards[1], cards[2]].sorted { $0.id < $1.id }
+        let events = [
+            ReviewEvent(id: "before-midnight", sentenceID: cards[0].id,
+                        at: interval.start.addingTimeInterval(-0.001), rating: .good),
+            ReviewEvent(id: "after-midnight", sentenceID: cards[5].id, at: interval.end, rating: .good),
+            ReviewEvent(id: "retired-today", sentenceID: "atlas.retired.ex1",
+                        at: interval.start.addingTimeInterval(60), rating: .easy),
+            ReviewEvent(id: "prior-day-first", sentenceID: cards[3].id,
+                        at: interval.start.addingTimeInterval(-3_600), rating: .again),
+            ReviewEvent(id: "re-reviewed-today", sentenceID: cards[3].id,
+                        at: interval.start.addingTimeInterval(300), rating: .good),
+            ReviewEvent(id: "tie-high", sentenceID: tied[1].id, at: interval.start, rating: .hard),
+            ReviewEvent(id: "tie-low", sentenceID: tied[0].id, at: interval.start, rating: .good),
+            ReviewEvent(id: "repeat-later", sentenceID: tied[0].id,
+                        at: interval.start.addingTimeInterval(600), rating: .easy),
+            ReviewEvent(id: "last-today", sentenceID: cards[4].id,
+                        at: interval.end.addingTimeInterval(-0.001), rating: .good)
+        ]
+        let projection = try StudyProjection(events: events)
+        let reviewed = projection.queues(catalogue: catalogue, now: day, calendar: calendar).todayReviewed
+        XCTAssertEqual(reviewed.map(\.id), [tied[0].id, tied[1].id, cards[3].id, cards[4].id])
+        let nextDay = projection.queues(catalogue: catalogue, now: interval.end, calendar: calendar).todayReviewed
+        XCTAssertEqual(nextDay.map(\.id), [cards[5].id])
+    }
+
+    func testMoreNewIgnoresDailyGoalAndRespectsSelectionAndLimit() throws {
+        let cards = try Deck.bundled().cards
+        let catalogue = StudyCatalogue(cards)
+        let selection = StudySelection(topic: "education", level: "B2")
+        let matching = cards.filter(selection.includes)
+        XCTAssertGreaterThan(matching.count, 5)
+        let learnedEvents = matching.prefix(2).enumerated().map { index, card in
+            ReviewEvent(id: "learned-\(index)", sentenceID: card.id, at: day, rating: .good)
+        }
+        let projection = try StudyProjection(events: learnedEvents)
+        let queue = projection.queues(catalogue: catalogue, now: day, dailyGoal: 2, selection: selection)
+        XCTAssertTrue(queue.new.isEmpty)
+        XCTAssertEqual(queue.learnedToday, 2)
+
+        let extra = projection.moreNew(catalogue: catalogue, selection: selection, limit: 3)
+        XCTAssertEqual(extra.map(\.id), matching[2..<5].map(\.id))
+        XCTAssertTrue(projection.moreNew(catalogue: catalogue, selection: selection, limit: 0).isEmpty)
+        XCTAssertTrue(projection.moreNew(catalogue: catalogue, selection: selection, limit: -2).isEmpty)
+        XCTAssertTrue(projection.moreNew(catalogue: catalogue, selection: .init(topic: "unmatched"), limit: 5).isEmpty)
+
+        let smallCatalogue = StudyCatalogue(Array(matching.prefix(2)))
+        XCTAssertTrue(projection.moreNew(catalogue: smallCatalogue, selection: selection, limit: 5).isEmpty)
+        XCTAssertTrue(projection.moreNew(catalogue: smallCatalogue, limit: 5).isEmpty)
+    }
+
     private func assertSameQueue(_ a: StudyQueues, _ b: StudyQueues, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertEqual(a.new.map(\.id), b.new.map(\.id), file: file, line: line)
         XCTAssertEqual(a.due.map(\.id), b.due.map(\.id), file: file, line: line)
+        XCTAssertEqual(a.todayReviewed.map(\.id), b.todayReviewed.map(\.id), file: file, line: line)
         XCTAssertEqual(a.learnedToday, b.learnedToday, file: file, line: line)
         XCTAssertEqual(a.totalLearned, b.totalLearned, file: file, line: line)
         XCTAssertEqual(a.eligibleNew, b.eligibleNew, file: file, line: line)

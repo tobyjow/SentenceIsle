@@ -69,10 +69,11 @@ struct PlaybackClaim<Player: AnyObject> {
 @MainActor
 final class StudyModel: NSObject, ObservableObject, AVAudioPlayerDelegate {
     @Published private(set) var catalogueCount: Int?
-    @Published private var queue: StudyQueues = ([], [], 0, 0, 0, nil)
+    @Published private var queue = StudyQueues()
     @Published private(set) var nextRefresh: Date?
     var new: [Sentence] { queue.new }
     var due: [Sentence] { queue.due }
+    var todayReviewed: [Sentence] { queue.todayReviewed }
     var learnedToday: Int { queue.learnedToday }
     var total: Int { queue.totalLearned }
     var eligibleNew: Int { queue.eligibleNew }
@@ -103,6 +104,11 @@ final class StudyModel: NSObject, ObservableObject, AVAudioPlayerDelegate {
             .compactMap { $0 }.min()
         if nextRefresh != refresh { nextRefresh = refresh }
         if error != nil { error = nil }
+    }
+
+    func moreNew(limit: Int? = nil) -> [Sentence] {
+        guard let catalogue else { return [] }
+        return projection?.moreNew(catalogue: catalogue, selection: selection, limit: limit ?? dailyGoal) ?? []
     }
 
     private func startIfNeeded() {
@@ -216,11 +222,23 @@ final class StudyModel: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
 }
 
+enum SessionMode: CaseIterable, Equatable, Hashable {
+    case study, review, revisit
+}
+
 struct SessionRun: Identifiable, Hashable {
     let id = UUID()
     let cards: [Sentence]
-    let isReview: Bool
+    let mode: SessionMode
     let listenFirst: Bool
+    let startIndex: Int
+
+    init(cards: [Sentence], mode: SessionMode, listenFirst: Bool, startIndex: Int = 0) {
+        self.cards = cards
+        self.mode = mode
+        self.listenFirst = listenFirst
+        self.startIndex = startIndex
+    }
 
     // The navigation destination is the run, not its potentially large card payload.
     static func == (lhs: Self, rhs: Self) -> Bool { lhs.id == rhs.id }
@@ -269,7 +287,7 @@ private struct TodayView: View {
     @AppStorage(Self.settingsKey("listenFirst")) private var listenFirst = false
     private struct Note: Identifiable {
         let card: Sentence
-        let isReview: Bool
+        let mode: SessionMode
         var id: String { card.id }
     }
 
@@ -292,8 +310,9 @@ private struct TodayView: View {
     private var idleDeadline: Date? { phase == .active && session == nil ? model.nextRefresh : nil }
 
     private var homeNotes: [Note] {
-        model.due.prefix(1).map { Note(card: $0, isReview: true) }
-            + model.new.prefix(5).map { Note(card: $0, isReview: false) }
+        let active = model.due.prefix(1).map { Note(card: $0, mode: .review) }
+            + model.new.prefix(5).map { Note(card: $0, mode: .study) }
+        return active.isEmpty ? model.todayReviewed.map { Note(card: $0, mode: .revisit) } : active
     }
 
     var body: some View {
@@ -385,7 +404,15 @@ private struct TodayView: View {
 
     private func homeFooter(_ note: Note, ids: [String]) -> some View {
         VStack(spacing: 1) {
-            openButton(note)
+            switch note.mode {
+            case .revisit:
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 18) { reviewedActions(note) }
+                    VStack(spacing: 2) { reviewedActions(note) }
+                }
+            case .review, .study:
+                openButton(note)
+            }
             if ids.count > 1 {
                 HStack(spacing: 10) {
                     pageArrow(forward: false, target: ReadingPageSelection.adjacent(to: note.id, in: ids, forward: false))
@@ -399,6 +426,21 @@ private struct TodayView: View {
         .padding(.bottom, 12)
         .frame(maxWidth: .infinity)
         .background(IsleColor.canvas)
+    }
+
+    @ViewBuilder private func reviewedActions(_ note: Note) -> some View {
+        Button("查看详情") { open(note) }
+            .buttonStyle(InkButtonStyle(quiet: true, minimumWidth: 104))
+            .accessibilityIdentifier("revisit-today")
+        if model.eligibleNew > 0 {
+            Button("学习更多") { studyMore() }
+                .buttonStyle(InkButtonStyle(minimumWidth: 104))
+                .accessibilityIdentifier("study-more")
+        } else {
+            Button("换个范围") { showSettings = true }
+                .buttonStyle(InkButtonStyle(minimumWidth: 104))
+                .accessibilityIdentifier("change-scope")
+        }
     }
 
     private var swipeHint: some View {
@@ -434,7 +476,7 @@ private struct TodayView: View {
 
     private func noteShelf(_ notes: [Note], ids: [String], active: String?) -> some View {
         ScrollView(.horizontal) {
-            HStack(alignment: .top, spacing: 0) {
+            LazyHStack(alignment: .top, spacing: 0) {
                 ForEach(notes) { note in
                     let current = active == note.id
                     notePage(note, isCurrent: current)
@@ -456,12 +498,18 @@ private struct TodayView: View {
     }
 
     private func notePage(_ note: Note, isCurrent: Bool) -> some View {
-        ReadingPage(card: note.card) {
-            Text(note.isReview ? "旧句重逢" : note.card.topicLabel ?? "随手一句")
+        let isReview = note.mode == .review
+        let label: String = switch note.mode {
+        case .review: "旧句重逢"
+        case .study: note.card.topicLabel ?? "随手一句"
+        case .revisit: "今日已读 · \(note.card.topicLabel ?? "随手一句")"
+        }
+        return ReadingPage(card: note.card) {
+            Text(label)
                 .font(.footnote.weight(.semibold)).foregroundStyle(IsleColor.muted)
-            ReadingHeading(text: note.isReview ? "再想想这句怎么说。" : note.card.en, isPrompt: note.isReview)
+            ReadingHeading(text: isReview ? "再想想这句怎么说。" : note.card.en, isPrompt: isReview)
                 .accessibilityIdentifier(isCurrent ? "current-note-copy" : "note-copy-\(note.id)")
-            if !note.isReview {
+            if !isReview {
                 SentenceAudioButton(model: model, card: note.card, usesInk: true)
                     .accessibilityIdentifier(isCurrent ? "play-home-sentence" : "note-play-\(note.id)")
             }
@@ -469,18 +517,37 @@ private struct TodayView: View {
     }
 
     private func openButton(_ note: Note) -> some View {
-        Button(note.isReview ? "重温这一句" : "查看详情") {
+        let isReview = note.mode == .review
+        return Button(isReview ? "重温这一句" : "查看详情") {
             open(note)
         }
         .buttonStyle(InkButtonStyle(minimumWidth: 104))
         .accessibilityHint("打开这一句的练习")
-        .accessibilityIdentifier(note.isReview ? "begin-review" : "begin-study")
+        .accessibilityIdentifier(isReview ? "begin-review" : "begin-study")
     }
 
     private func open(_ note: Note) {
         model.stopAudio()
-        let remaining = (note.isReview ? model.due : model.new).filter { $0.id != note.id }
-        session = SessionRun(cards: [note.card] + remaining, isReview: note.isReview, listenFirst: listenFirst)
+        switch note.mode {
+        case .review:
+            let remaining = model.due.filter { $0.id != note.id }
+            session = SessionRun(cards: [note.card] + remaining, mode: .review, listenFirst: listenFirst)
+        case .study:
+            let remaining = model.new.filter { $0.id != note.id }
+            session = SessionRun(cards: [note.card] + remaining, mode: .study, listenFirst: listenFirst)
+        case .revisit:
+            let cards = model.todayReviewed
+            let start = cards.firstIndex { $0.id == note.id } ?? 0
+            session = SessionRun(cards: cards, mode: .revisit, listenFirst: listenFirst, startIndex: start)
+        }
+    }
+
+    private func studyMore() {
+        model.stopAudio()
+        let cards = model.moreNew()
+        if !cards.isEmpty {
+            session = SessionRun(cards: cards, mode: .study, listenFirst: listenFirst)
+        }
     }
 
     private var quietHome: some View {
@@ -884,11 +951,26 @@ private struct StudyScreen: View {
     let run: SessionRun
     @ObservedObject var model: StudyModel
     let finish: () -> Void
-    @State private var index = 0
+    @State private var index: Int
     @State private var revealed = false
     @State private var showingTranslation = false
 
-    private var cue: ReviewCue { run.isReview && run.listenFirst ? .audio : .chinese }
+    init(run: SessionRun, model: StudyModel, finish: @escaping () -> Void) {
+        self.run = run
+        self.model = model
+        self.finish = finish
+        _index = State(initialValue: min(max(0, run.startIndex), max(0, run.cards.count - 1)))
+    }
+
+    private var isReview: Bool { run.mode == .review }
+    private var cue: ReviewCue { isReview && run.listenFirst ? .audio : .chinese }
+    private var title: String {
+        switch run.mode {
+        case .review: "到期复习"
+        case .study: "今日新句"
+        case .revisit: "今日已读"
+        }
+    }
 
     var body: some View {
         ScrollViewReader { scroll in
@@ -923,7 +1005,7 @@ private struct StudyScreen: View {
         .background(IsleColor.canvas.ignoresSafeArea())
         .safeAreaInset(edge: .bottom, spacing: 0) { readingActions }
         .onDisappear { model.stopAudio() }
-        .navigationTitle(run.isReview ? "到期复习" : "今日新句")
+        .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(IsleColor.canvas, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
@@ -933,7 +1015,7 @@ private struct StudyScreen: View {
         ReadingPage(card: card) {
             Text(card.topicLabel ?? "随手一句")
                 .font(.footnote.weight(.semibold)).foregroundStyle(IsleColor.muted)
-            if !run.isReview || revealed {
+            if !isReview || revealed {
                 ReadingHeading(text: card.en)
                     .accessibilityIdentifier("study-answer")
                 if showingTranslation {
@@ -948,7 +1030,7 @@ private struct StudyScreen: View {
                 ReadingHeading(text: prompt, isPrompt: true)
                     .accessibilityIdentifier("study-prompt")
             }
-            if !run.isReview || revealed {
+            if !isReview || revealed {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 18) { readingTools(card) }
                     VStack(alignment: .leading, spacing: 0) { readingTools(card) }
@@ -957,7 +1039,7 @@ private struct StudyScreen: View {
                 SentenceAudioButton(model: model, card: card)
                     .accessibilityIdentifier("play-sentence")
             }
-            if run.isReview && !revealed {
+            if isReview && !revealed {
                 Text(cue == .audio ? "听完试着复述，再翻开答案。" : "先试着用英语说出来。")
                     .font(.subheadline).foregroundStyle(IsleColor.muted)
             }
@@ -986,10 +1068,15 @@ private struct StudyScreen: View {
                 .padding(.horizontal, ReadingLayout.inset)
                 .frame(maxWidth: ReadingLayout.textWidth)
             Group {
-                if index >= run.cards.count {
+                if index >= run.cards.count || (run.mode == .revisit && run.cards.count <= 1) {
                     Button("回到今日", systemImage: "arrow.left") { finish() }
                         .buttonStyle(StudyActionStyle())
-                } else if run.isReview && !revealed {
+                } else if run.mode == .revisit {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 18) { revisitControls }
+                        VStack(spacing: 2) { revisitControls }
+                    }
+                } else if isReview && !revealed {
                     Button("翻开答案", systemImage: "book") { revealed = true }
                         .buttonStyle(StudyActionStyle())
                         .accessibilityIdentifier("reveal-answer")
@@ -1006,6 +1093,23 @@ private struct StudyScreen: View {
             .frame(maxWidth: .infinity)
         }
         .background(IsleColor.canvas)
+    }
+
+    @ViewBuilder private var revisitControls: some View {
+        revisitStepButton("上一句", id: "revisit-previous", delta: -1, disabled: index <= 0)
+        revisitStepButton("下一句", id: "revisit-next", delta: 1, disabled: index >= run.cards.count - 1)
+    }
+
+    private func revisitStepButton(_ title: String, id: String, delta: Int, disabled: Bool) -> some View {
+        Button(title) {
+            model.stopAudio()
+            showingTranslation = false
+            index += delta
+        }
+        .buttonStyle(InkButtonStyle(minimumWidth: 104))
+        .opacity(disabled ? 0.38 : 1)
+        .disabled(disabled)
+        .accessibilityIdentifier(id)
     }
 
     @ViewBuilder private func ratingButtons(_ card: Sentence) -> some View {

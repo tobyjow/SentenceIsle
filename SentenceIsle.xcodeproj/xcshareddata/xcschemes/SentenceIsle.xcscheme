@@ -16,7 +16,7 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "7540A6F0B8C29EDD1C898B34"
+               BlueprintIdentifier = "A153CA4BD7718F848C09A6DE"
                BuildableName = "SentenceIsle.app"
                BlueprintName = "SentenceIsle"
                ReferencedContainer = "container:SentenceIsle.xcodeproj">
@@ -33,7 +33,7 @@
       <MacroExpansion>
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "7540A6F0B8C29EDD1C898B34"
+            BlueprintIdentifier = "A153CA4BD7718F848C09A6DE"
             BuildableName = "SentenceIsle.app"
             BlueprintName = "SentenceIsle"
             ReferencedContainer = "container:SentenceIsle.xcodeproj">
@@ -45,7 +45,7 @@
             parallelizable = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "AC1F5FE1A2CF375C6637CB47"
+               BlueprintIdentifier = "20B0A9AE2BD8B26D3922D393"
                BuildableName = "SentenceIsleTests.xctest"
                BlueprintName = "SentenceIsleTests"
                ReferencedContainer = "container:SentenceIsle.xcodeproj">
@@ -56,7 +56,7 @@
             parallelizable = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "D5AE41A183E1E0A639E2B23A"
+               BlueprintIdentifier = "BA23542C1734FA86AF7A6EF6"
                BuildableName = "SentenceIsleUITests.xctest"
                BlueprintName = "SentenceIsleUITests"
                ReferencedContainer = "container:SentenceIsle.xcodeproj">
@@ -80,7 +80,7 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "7540A6F0B8C29EDD1C898B34"
+            BlueprintIdentifier = "A153CA4BD7718F848C09A6DE"
             BuildableName = "SentenceIsle.app"
             BlueprintName = "SentenceIsle"
             ReferencedContainer = "container:SentenceIsle.xcodeproj">
@@ -97,7 +97,7 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "7540A6F0B8C29EDD1C898B34"
+            BlueprintIdentifier = "A153CA4BD7718F848C09A6DE"
             BuildableName = "SentenceIsle.app"
             BlueprintName = "SentenceIsle"
             ReferencedContainer = "container:SentenceIsle.xcodeproj">

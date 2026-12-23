@@ -130,8 +130,15 @@ struct ReviewEvent: Codable, Equatable {
     var date: Date { Date(timeIntervalSince1970: Double(timestamp) / 1000) }
 }
 
-typealias StudyQueues = (new: [Sentence], due: [Sentence], learnedToday: Int, totalLearned: Int,
-                        eligibleNew: Int, nextDue: Date?)
+struct StudyQueues {
+    var new: [Sentence] = []
+    var due: [Sentence] = []
+    var todayReviewed: [Sentence] = []
+    var learnedToday = 0
+    var totalLearned = 0
+    var eligibleNew = 0
+    var nextDue: Date?
+}
 
 final class StudyCatalogue: Equatable, Sendable {
     static func == (left: StudyCatalogue, right: StudyCatalogue) -> Bool { left === right }
@@ -249,14 +256,24 @@ struct StudyProjection {
         var learnedToday = 0
         var totalLearned = 0
         var due: [(Sentence, Date)] = []
+        var todayReviewed: [(Sentence, Int64)] = []
         var nextDue: Date?
+        func inToday(_ date: Date) -> Bool {
+            day.map { $0.start <= date && date < $0.end } ?? calendar.isDate(date, inSameDayAs: now)
+        }
         for (id, history) in histories {
-            guard let index = catalogue.byID[id], let first = history.events.first?.date else { continue }
+            guard let index = catalogue.byID[id], let firstEvent = history.events.first else { continue }
             let card = catalogue.cards[index]
+            let first = firstEvent.date
             totalLearned += 1
             if selection.includes(card) { eligibleNew -= 1 }
-            if day.map({ $0.start <= first && first < $0.end }) ?? calendar.isDate(first, inSameDayAs: now) {
+            if inToday(first) {
                 learnedToday += 1
+                todayReviewed.append((card, firstEvent.timestamp))
+            } else if let last = history.events.last?.date,
+                      day.map({ last >= $0.start }) ?? true,
+                      let firstToday = history.events.first(where: { inToday($0.date) }) {
+                todayReviewed.append((card, firstToday.timestamp))
             }
             if let date = history.state?.due {
                 if date <= now {
@@ -268,15 +285,22 @@ struct StudyProjection {
         }
 
         let limit = min(eligibleNew, max(0, goal - learnedToday))
-        var new: [Sentence] = []
-        if limit > 0 {
-            if allTopics {
-                new = Array(catalogue.cards.lazy.filter { histories[$0.id] == nil }.prefix(limit))
-            } else {
-                new = Array(scoped.lazy.map { catalogue.cards[$0] }.filter { histories[$0.id] == nil }.prefix(limit))
-            }
-        }
+        let new = moreNew(catalogue: catalogue, selection: selection, limit: limit)
         due.sort { a, b in a.1 == b.1 ? a.0.id < b.0.id : a.1 < b.1 }
-        return (new, due.map(\.0), learnedToday, totalLearned, eligibleNew, nextDue)
+        todayReviewed.sort { a, b in a.1 == b.1 ? a.0.id < b.0.id : a.1 < b.1 }
+        return StudyQueues(new: new, due: due.map(\.0), todayReviewed: todayReviewed.map(\.0),
+                           learnedToday: learnedToday, totalLearned: totalLearned,
+                           eligibleNew: eligibleNew, nextDue: nextDue)
+    }
+
+    func moreNew(catalogue: StudyCatalogue, selection: StudySelection = .init(),
+                 limit: Int = StudySchedule.defaultDailyGoal) -> [Sentence] {
+        let count = max(0, limit)
+        guard count > 0 else { return [] }
+        if selection == StudySelection() {
+            return Array(catalogue.cards.lazy.filter { histories[$0.id] == nil }.prefix(count))
+        }
+        let scoped = catalogue.indices(for: selection) ?? []
+        return Array(scoped.lazy.map { catalogue.cards[$0] }.filter { histories[$0.id] == nil }.prefix(count))
     }
 }

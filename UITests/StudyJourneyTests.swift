@@ -313,6 +313,67 @@ final class StudyJourneyTests: XCTestCase {
         XCTAssertEqual(toggle.label, "显示译文")
     }
 
+    @MainActor func testCompletedHomeShowsTodaySentencesAndAllowsLearningMore() {
+        let app = XCUIApplication()
+        app.launchEnvironment["SENTENCE_ISLE_TEST_DATABASE"] = "completed-home-\(UUID().uuidString)"
+        app.launch()
+        let settings = app.buttons["open-settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 15))
+        settings.tap()
+        let goal = app.buttons["open-goal"]
+        XCTAssertTrue(goal.waitForExistence(timeout: 8))
+        goal.tap()
+        let value = app.staticTexts["goal-value"]
+        XCTAssertTrue(value.waitForExistence(timeout: 8))
+        let minus = app.buttons["goal-minus"]
+        for _ in 0..<4 { minus.tap() }
+        XCTAssertEqual(value.label, "1 句")
+        backFromSettingsPage("学习记录", in: app)
+        app.buttons["settings-done"].tap()
+
+        let start = app.buttons["begin-study"]
+        XCTAssertTrue(start.waitForExistence(timeout: 8))
+        start.tap()
+        let answer = app.staticTexts["study-answer"]
+        XCTAssertTrue(answer.waitForExistence(timeout: 8))
+        let firstSentence = answer.label
+        XCTAssertFalse(firstSentence.isEmpty)
+        app.buttons["rate-3"].tap()
+
+        let backHome = app.buttons["回到今日"]
+        XCTAssertTrue(backHome.waitForExistence(timeout: 8))
+        backHome.tap()
+
+        let current = app.staticTexts["current-note-copy"]
+        XCTAssertTrue(current.waitForExistence(timeout: 8))
+        XCTAssertEqual(current.label, firstSentence)
+        let revisit = app.buttons["revisit-today"]
+        let studyMore = app.buttons["study-more"]
+        XCTAssertTrue(revisit.exists)
+        XCTAssertTrue(studyMore.exists)
+
+        revisit.tap()
+        XCTAssertTrue(app.navigationBars["今日已读"].waitForExistence(timeout: 8))
+        XCTAssertTrue(answer.waitForExistence(timeout: 8))
+        XCTAssertEqual(answer.label, firstSentence)
+        XCTAssertTrue(app.buttons["toggle-translation"].exists)
+        XCTAssertFalse(app.buttons["rate-3"].exists)
+        app.navigationBars["今日已读"].buttons.firstMatch.tap()
+
+        XCTAssertTrue(studyMore.waitForExistence(timeout: 8))
+        studyMore.tap()
+        XCTAssertTrue(app.navigationBars["今日新句"].waitForExistence(timeout: 8))
+        XCTAssertTrue(answer.waitForExistence(timeout: 8))
+        XCTAssertNotEqual(answer.label, firstSentence)
+        app.buttons["rate-3"].tap()
+        app.navigationBars["今日新句"].buttons.firstMatch.tap()
+
+        XCTAssertTrue(current.waitForExistence(timeout: 8))
+        let next = app.buttons["note-next"]
+        XCTAssertTrue(next.waitForExistence(timeout: 8))
+        XCTAssertTrue(next.isEnabled)
+    }
+
     @MainActor private func backFromSettingsPage(_ title: String, in app: XCUIApplication) {
         let back = app.navigationBars[title].buttons.firstMatch
         XCTAssertTrue(back.waitForExistence(timeout: 8))
